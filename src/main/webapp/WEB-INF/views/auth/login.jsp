@@ -18,8 +18,8 @@
 		<% } %>
 		<form method="post" action="${pageContext.request.contextPath}/auth/login">
 			<div class="form-row">
-				<label for="email">Email</label>
-				<input id="email" name="email" type="email" required />
+				<label for="username">Tài khoản</label>
+				<input id="username" name="username" type="text" required />
 			</div>
 			<div class="form-row">
 				<label for="password">Mật khẩu</label>
