@@ -1,7 +1,9 @@
 package com.project.bookstore.web;
 
-import com.project.bookstore.dao.UserDAO;
-import com.project.bookstore.model.User;
+import com.project.bookstore.dao.AccountDAO;
+import com.project.bookstore.dao.CustomerDAO;
+import com.project.bookstore.model.Account;
+import com.project.bookstore.model.Customer;
 import org.mindrot.jbcrypt.BCrypt;
 import javax.servlet.RequestDispatcher;
 import javax.servlet.ServletException;
@@ -16,11 +18,13 @@ import java.sql.SQLException;
 
 @WebServlet(urlPatterns = {"/auth/*"})
 public class AuthServlet extends HttpServlet {
-	private UserDAO userDAO;
+	private AccountDAO accountDAO;
+	private CustomerDAO customerDAO;
 
 	@Override
 	public void init() throws ServletException {
-		userDAO = new UserDAO();
+		accountDAO = new AccountDAO();
+		customerDAO = new CustomerDAO();
 	}
 
 	@Override
@@ -73,20 +77,20 @@ public class AuthServlet extends HttpServlet {
 	}
 
 	private void handleLogin(HttpServletRequest request, HttpServletResponse response) throws IOException, ServletException {
-		String email = trimOrNull(request.getParameter("email"));
+		String username = trimOrNull(request.getParameter("username"));
 		String password = trimOrNull(request.getParameter("password"));
 
-		if (isEmpty(email) || isEmpty(password)) {
+		if (isEmpty(username) || isEmpty(password)) {
 			request.setAttribute("error", "Vui lòng nhập đầy đủ thông tin");
 			forward(request, response, "/WEB-INF/views/auth/login.jsp");
 			return;
 		}
 
 		try {
-			User user = userDAO.findByEmail(email);
-			if (user != null && BCrypt.checkpw(password, user.getPassword())) {
+			Account account = accountDAO.findByUsername(username);
+			if (account != null && BCrypt.checkpw(password, account.getPassword())) {
 				HttpSession session = request.getSession(true);
-				session.setAttribute("currentUser", user);
+				session.setAttribute("currentAccount", account);
 				response.sendRedirect(request.getContextPath() + "/");
 				return;
 			}
@@ -99,12 +103,13 @@ public class AuthServlet extends HttpServlet {
 
 	private void handleRegister(HttpServletRequest request, HttpServletResponse response) throws IOException, ServletException {
 		String username = trimOrNull(request.getParameter("username"));
+		String name = trimOrNull(request.getParameter("name"));
 		String email = trimOrNull(request.getParameter("email"));
-		String address = trimOrNull(request.getParameter("address"));
+		String phone = trimOrNull(request.getParameter("phone"));
 		String password = trimOrNull(request.getParameter("password"));
 		String confirmPassword = trimOrNull(request.getParameter("confirmPassword"));
 
-		if (isEmpty(username) || isEmpty(email) || isEmpty(password)) {
+		if (isEmpty(username) || isEmpty(name) || isEmpty(email) || isEmpty(password)) {
 			request.setAttribute("error", "Vui lòng nhập đầy đủ thông tin bắt buộc");
 			forward(request, response, "/WEB-INF/views/auth/register.jsp");
 			return;
@@ -116,21 +121,41 @@ public class AuthServlet extends HttpServlet {
 		}
 
 		try {
-			boolean exists = userDAO.existsByEmail(email);
-			if (exists) {
+			boolean accountExists = accountDAO.existsByUsername(username);
+			if (accountExists) {
+				request.setAttribute("error", "Tên đăng nhập đã tồn tại");
+				forward(request, response, "/WEB-INF/views/auth/register.jsp");
+				return;
+			}
+
+			boolean emailExists = customerDAO.existsByEmail(email);
+			if (emailExists) {
 				request.setAttribute("error", "Email đã tồn tại");
 				forward(request, response, "/WEB-INF/views/auth/register.jsp");
 				return;
 			}
 
-			User user = new User();
-			user.setName(username);
-			user.setEmail(email);
-			user.setPassword(BCrypt.hashpw(password, BCrypt.gensalt(12)));
-			user.setAddress(address);
-			userDAO.create(user);
+			// Create account first
+			Account account = new Account();
+			account.setUsername(username);
+			account.setPassword(BCrypt.hashpw(password, BCrypt.gensalt(12)));
+			account.setRole("CUSTOMER");
+			int accountId = accountDAO.create(account);
 
-			response.sendRedirect(request.getContextPath() + "/auth/login?registered=1");
+			if (accountId > 0) {
+				// Create customer with account reference
+				Customer customer = new Customer();
+				customer.setName(name);
+				customer.setEmail(email);
+				customer.setPhone(phone);
+				customer.setAccountId(accountId);
+				customerDAO.create(customer);
+
+				response.sendRedirect(request.getContextPath() + "/auth/login?registered=1");
+			} else {
+				request.setAttribute("error", "Lỗi tạo tài khoản");
+				forward(request, response, "/WEB-INF/views/auth/register.jsp");
+			}
 		} catch (SQLException e) {
 			throw new ServletException(e);
 		}

@@ -15,16 +15,20 @@
 		<% } %>
 		<form method="post" action="${pageContext.request.contextPath}/auth/register">
 			<div class="form-row">
-				<label for="username">Họ tên</label>
+				<label for="username">Tài khoản</label>
 				<input id="username" name="username" type="text" required />
+			</div>
+			<div class="form-row">
+				<label for="name">Họ tên</label>
+				<input id="name" name="name" type="text" required />
 			</div>
 			<div class="form-row">
 				<label for="email">Email</label>
 				<input id="email" name="email" type="email" required />
 			</div>
 			<div class="form-row">
-				<label for="address">Địa chỉ</label>
-				<input id="address" name="address" type="text" />
+				<label for="phone">Số điện thoại</label>
+				<input id="phone" name="phone" type="text" />
 			</div>
 			<div class="form-row">
 				<label for="password">Mật khẩu</label>
